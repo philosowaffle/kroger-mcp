@@ -27,7 +27,7 @@ tools/account/              kroger_login, kroger_auth_status
 tools/locations/            search_locations, get_location, set_preferred_location, list_chains, list_departments
 tools/products/             search_products, get_product
 tools/cart/                 add_to_cart
-skills/                     embedded skills served by internal/skillsfs (none yet; the extension is advertised once one lands)
+skills/                     embedded skills served by internal/skillsfs: kroger-cart-prep (generic, no personal data)
 ```
 
 **`internal/server`** is the tool registry and holds `Name`/`Version` and the

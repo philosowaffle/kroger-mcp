@@ -113,6 +113,20 @@ When Kroger answers 429, read-only lookups retry once if Kroger asks for a wait 
 seconds or less. Cart adds are never retried, so items can't be added twice. Otherwise
 the tool tells Claude the quota is used up and to try again later.
 
+## Skill
+
+The server also publishes a skill over MCP (`io.modelcontextprotocol/skills`), which
+clients that support skills load when it's relevant:
+
+- **`kroger-cart-prep`:** fill a cart from a grocery list. It covers linking the account,
+  choosing the store, matching each item on size, price, promo and stock, quantities and
+  substitutions, and the add-only cart: it ends with a filled cart for you to review and
+  check out.
+
+The skill is generic on purpose. Your own shopping habits (where your list lives, the
+brands you buy, your store) belong in your own client-side skills or notes, which the
+server skill reads first when a tool offers them.
+
 ## Authentication
 
 There are two separate auth layers: optional OAuth on the MCP endpoint (who can use this

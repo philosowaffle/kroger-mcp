@@ -172,8 +172,8 @@ unlink.
 
 The server publishes the skills in `skills/` over MCP (`io.modelcontextprotocol/skills`):
 `skills/list` and `skills/get` for the catalog, and `resources/read` on
-`skill://<name>/<path>` for each file. `skills/` holds none yet, so the extension isn't
-advertised until the first one lands. Once it does, to see what a running server serves:
+`skill://<name>/<path>` for each file. It serves `kroger-cart-prep`, a generic workflow
+for filling a cart from a grocery list. To see what a running server serves:
 
 ```sh
 H=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream')
