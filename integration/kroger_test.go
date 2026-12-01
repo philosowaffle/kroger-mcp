@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/extensions/skills"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/philosowaffle/kroger-mcp/internal/kroger"
@@ -180,6 +181,57 @@ func TestProducts(t *testing.T) {
 
 // TestMCPTools drives the read-only tools through a real MCP session, so
 // the live responses are decoded and validated against each tool's schema.
+// TestMCPSkills lists every skill over Streamable HTTP and reads each file,
+// checking it against the skill's manifest. It skips while skills/ holds none.
+func TestMCPSkills(t *testing.T) {
+	clientT, serverT := mcp.NewInMemoryTransports()
+	ss, err := server.New(newClient(t)).Connect(ctx(t), serverT, nil)
+	if err != nil {
+		t.Fatalf("server connect: %v", err)
+	}
+	t.Cleanup(func() { _ = ss.Close() })
+	client := mcp.NewClient(&mcp.Implementation{Name: "integration", Version: "0"}, nil)
+	if err := skills.AddMethods(client); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := client.Connect(ctx(t), clientT, nil)
+	if err != nil {
+		t.Fatalf("client connect: %v", err)
+	}
+	t.Cleanup(func() { _ = cs.Close() })
+	if _, ok := cs.InitializeResult().Capabilities.Extensions[skills.ExtensionID]; !ok {
+		t.Skip("no skills served yet")
+	}
+	n := 0
+	for entry, err := range skills.List(ctx(t), cs, nil, nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		n++
+		manifest, _ := entry.Resources.List()
+		for _, r := range manifest {
+			read, err := cs.ReadResource(ctx(t), &mcp.ReadResourceParams{URI: r.URI})
+			if err != nil {
+				t.Fatalf("resources/read %s: %v", r.URI, err)
+			}
+			data := []byte(read.Contents[0].Text)
+			if read.Contents[0].Blob != nil {
+				data = read.Contents[0].Blob
+			}
+			verify := skills.VerifyResource(entry, r.URI, data)
+			if r.URI == entry.URI {
+				verify = skills.VerifySkillMD(entry, data)
+			}
+			if verify != nil {
+				t.Errorf("%s: %v", r.URI, verify)
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("skills advertised but none listed")
+	}
+}
+
 func TestMCPTools(t *testing.T) {
 	c := newClient(t)
 	store := nearbyStore(t, c)
@@ -190,7 +242,11 @@ func TestMCPTools(t *testing.T) {
 		t.Fatalf("server connect: %v", err)
 	}
 	t.Cleanup(func() { _ = ss.Close() })
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "integration", Version: "0"}, nil).Connect(ctx(t), clientT, nil)
+	client := mcp.NewClient(&mcp.Implementation{Name: "integration", Version: "0"}, nil)
+	if err := skills.AddMethods(client); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := client.Connect(ctx(t), clientT, nil)
 	if err != nil {
 		t.Fatalf("client connect: %v", err)
 	}

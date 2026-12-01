@@ -15,17 +15,19 @@ It follows the same shape as forge-mcp: one package per concern under
 
 ```
 main.go                     wiring: flags, routes, auth wrap, exposure check, request log, graceful shutdown
-internal/server/            server.New(client): builds mcp.Server, registers every tool
+internal/server/            server.New(client): builds mcp.Server, registers every tool and skill
 internal/kroger/            Kroger API client: tokens, OAuth callback, locations, products, cart
 internal/kroger/krogertest/ in-process fake Kroger API used by tests
 internal/auth/              MCP-side OAuth resource server: metadata + bearer JWT validation
 internal/health/            /healthz handler + -healthcheck self-probe
 internal/logging/           slog setup with a TRACE level and KROGER_MCP_LOG_LEVEL
 internal/telemetry/         OpenTelemetry traces and metrics for every MCP call, off until an OTLP endpoint is set
+internal/skillsfs/          serves skills/ over MCP (io.modelcontextprotocol/skills): skill:// resources, skills/list, skills/get
 tools/account/              kroger_login, kroger_auth_status
 tools/locations/            search_locations, get_location, set_preferred_location, list_chains, list_departments
 tools/products/             search_products, get_product
 tools/cart/                 add_to_cart
+skills/                     embedded skills served by internal/skillsfs (none yet; the extension is advertised once one lands)
 ```
 
 **`internal/server`** is the tool registry and holds `Name`/`Version` and the
