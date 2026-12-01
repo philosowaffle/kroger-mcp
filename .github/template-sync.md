@@ -22,7 +22,11 @@ are at `https://github.com/{{TEMPLATE_REPO}}/tree/{{SHA}}`.
      `telemetry.Setup(ctx, server.Name, server.Version)` with its shutdown,
      `telemetry.Instrument(srv)` on the MCP server and `telemetry.HTTPHandler` around
      the MCP endpoint), adding `Name` and `EnvPrefix` to `internal/server` if they're
-     missing. Keep the repo's env variable
+     missing. When `internal/skillsfs` is new to the repo, also add a `skills/` folder
+     embedded by `skills/skills.go` (copy the template's; skills can come later) and
+     wire it in `server.New()` as the template does: `skillsfs.Load`, `Advertise` on
+     the capabilities (keeping `Logging`), and `Register` after the tools, plus
+     `TestListSkills` and `TestMCPSkills`. Keep the repo's env variable
      names: `EnvPrefix` must match them.
 3. **retired:** delete the path, and anything that only pointed to it.
 4. Write `{{SHA}}` to `.template-version` (just the SHA and a newline).

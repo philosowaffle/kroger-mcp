@@ -44,6 +44,16 @@ CLAUDE.md under Project-Specific Notes, and win where they differ.
   shared with the template: change them there.
 - **Adding a tool:** add it under `tools/`, register it in `server.New()`, and add it
   to `TestListTools` and `TestMCPTools`.
+- `skills/<name>/SKILL.md` (plus supporting files) are skills the server publishes over
+  MCP (`io.modelcontextprotocol/skills`). `skills/skills.go` embeds the folder and
+  `internal/skillsfs` serves it from `server.New()`. The frontmatter `name` must match
+  the folder. **Adding a skill:** add its folder and add its name to `TestListSkills`.
+- **Skill or tool description:** a tool description says what the tool does, its
+  inputs and units, in short keyword-rich words, because Claude's tool search matches
+  on names and descriptions and they load with every call. Workflow rules, multi-step
+  procedures, how tools combine and a user's standing preferences go in a skill, which
+  Claude loads only when it's relevant. Keep facts a model must get right even without
+  the skill (units, destructive effects) in the description too.
 
 ## Testing
 
@@ -54,7 +64,8 @@ CLAUDE.md under Project-Specific Notes, and win where they differ.
   transport, against fakes of what they wrap (a fake API or CLI), not mocks.
 - Integration tests use the `integration` build tag and live in `integration/`. They
   run the server over a real Streamable HTTP client against the real dependency, and
-  `TestMCPTools` fails for any tool without a case.
+  `TestMCPTools` fails for any tool without a case. `TestMCPSkills` reads and verifies
+  every skill file.
 
 ## Template sync
 

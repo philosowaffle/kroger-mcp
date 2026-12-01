@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/modelcontextprotocol/go-sdk/extensions/skills"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/philosowaffle/kroger-mcp/internal/kroger"
@@ -44,7 +45,11 @@ func newHarness(t *testing.T) *harness {
 	}
 	t.Cleanup(func() { _ = ss.Close() })
 
-	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil).Connect(ctx, clientT, nil)
+	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil)
+	if err := skills.AddMethods(client); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := client.Connect(ctx, clientT, nil)
 	if err != nil {
 		t.Fatalf("client connect: %v", err)
 	}
@@ -112,6 +117,60 @@ func TestListTools(t *testing.T) {
 	want := []string{"add_to_cart", "get_location", "get_product", "kroger_auth_status", "kroger_login", "list_chains", "list_departments", "search_locations", "search_products", "set_preferred_location"}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Errorf("tools = %v, want %v", names, want)
+	}
+}
+
+// TestListSkills pins the served skills and checks every file of each against
+// its manifest, the way a client verifies what it reads. Add each new skill
+// here. With no skills, the extension must not be advertised at all.
+func TestListSkills(t *testing.T) {
+	cs := newHarness(t).cs
+	ctx := context.Background()
+	want := []string{}
+
+	caps := cs.InitializeResult().Capabilities
+	if _, ok := caps.Extensions[skills.ExtensionID]; ok != (len(want) > 0) {
+		t.Fatalf("%s advertised = %v with %d skills", skills.ExtensionID, ok, len(want))
+	}
+	if len(want) == 0 {
+		return
+	}
+
+	got := []string{}
+	for entry, err := range skills.List(ctx, cs, nil, nil) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, entry.Frontmatter.Name())
+		res, err := skills.Get(ctx, cs, &skills.GetSkillParams{URI: entry.URI})
+		if err != nil {
+			t.Fatalf("skills/get %s: %v", entry.URI, err)
+		}
+		manifest, _ := res.Skill.Resources.List()
+		for _, r := range manifest {
+			read, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: r.URI})
+			if err != nil {
+				t.Fatalf("resources/read %s: %v", r.URI, err)
+			}
+			data := []byte(read.Contents[0].Text)
+			if read.Contents[0].Blob != nil {
+				data = read.Contents[0].Blob
+			}
+			verify := skills.VerifyResource(res.Skill, r.URI, data)
+			if r.URI == entry.URI {
+				verify = skills.VerifySkillMD(res.Skill, data)
+			}
+			if verify != nil {
+				t.Errorf("%s: %v", r.URI, verify)
+			}
+		}
+	}
+	sort.Strings(got)
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("skills = %v, want %v", got, want)
+	}
+	if _, err := skills.Get(ctx, cs, &skills.GetSkillParams{URI: "skill://missing/SKILL.md"}); err == nil {
+		t.Error("skills/get of an unknown skill succeeded")
 	}
 }
 

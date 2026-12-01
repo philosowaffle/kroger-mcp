@@ -29,6 +29,8 @@ owned internal/health/health.go
 owned internal/health/health_test.go
 owned internal/logging/logging.go
 owned internal/logging/logging_test.go
+owned internal/skillsfs/skillsfs.go
+owned internal/skillsfs/skillsfs_test.go
 owned internal/telemetry/telemetry.go
 owned internal/telemetry/telemetry_test.go
 
@@ -44,7 +46,7 @@ seeded docker-compose.yml
 seeded .env.example
 seeded .github/workflows/release.yml
 
-# Not listed, so never synced: internal/server, tools/, integration/ and
+# Not listed, so never synced: internal/server, tools/, skills/, integration/ and
 # scripts/init.sh are starting points that each repo makes its own.
 
 # The vault-based standards process this template replaced.

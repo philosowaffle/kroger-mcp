@@ -7,6 +7,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/philosowaffle/kroger-mcp/internal/kroger"
+	"github.com/philosowaffle/kroger-mcp/internal/skillsfs"
+	skillfiles "github.com/philosowaffle/kroger-mcp/skills"
 	"github.com/philosowaffle/kroger-mcp/tools/account"
 	"github.com/philosowaffle/kroger-mcp/tools/cart"
 	"github.com/philosowaffle/kroger-mcp/tools/locations"
@@ -44,10 +46,25 @@ Use list_chains for valid chain names and list_departments for department ids be
 
 The Kroger API can add to the cart but cannot read, change or remove cart items, and cannot check out. Shoppers finish on the store's website or app.`
 
-// New builds the MCP server with every tool registered against c.
+// New builds the MCP server with every tool registered against c, and every
+// skill. Skills come from the embedded skills/ folder; New panics if one is
+// malformed, which TestListSkills catches before it ships.
 func New(c *kroger.Client) *mcp.Server {
+	catalog, err := skillsfs.Load(skillfiles.FS)
+	if err != nil {
+		panic(err)
+	}
+	// Setting Capabilities replaces the SDK's default (logging only), so keep
+	// logging here as before. Tools and resources are added as they're
+	// registered.
+	caps := &mcp.ServerCapabilities{
+		Logging: &mcp.LoggingCapabilities{}, //nolint:staticcheck // SDK default kept; deprecated by SEP-2577 but still served
+	}
+	catalog.Advertise(caps)
+
 	s := mcp.NewServer(&mcp.Implementation{Name: Name, Version: Version}, &mcp.ServerOptions{
 		Instructions: instructions,
+		Capabilities: caps,
 	})
 
 	account.AddTools(s, c)
@@ -55,5 +72,8 @@ func New(c *kroger.Client) *mcp.Server {
 	products.AddTools(s, c)
 	cart.AddTool(s, c)
 
+	if err := catalog.Register(s); err != nil {
+		panic(err)
+	}
 	return s
 }
