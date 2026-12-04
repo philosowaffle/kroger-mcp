@@ -106,8 +106,8 @@ to do by accident:
 - With auth off, the server refuses to listen on a non-loopback address unless
   `KROGER_MCP_ALLOW_UNAUTHENTICATED=true` is set.
 - The sample `docker-compose.yml` publishes the port on `127.0.0.1` only.
-- `kroger_login` warns when an account is already linked, and replacing a link is
-  logged with both profile IDs.
+- `kroger_login` asks before replacing a linked account (or warns, for clients that
+  can't be asked), and replacing a link is logged with both profile IDs.
 
 Only run without auth on loopback or a network you fully trust (a home LAN, a VPN,
 or behind a reverse proxy that enforces its own auth).

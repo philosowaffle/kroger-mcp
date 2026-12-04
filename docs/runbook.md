@@ -161,6 +161,50 @@ go to a collector that takes them: `mcp.server.response.size` and
 is traced; the Kroger OAuth callback is not. Without a collector,
 `KROGER_MCP_LOG_LEVEL=debug` logs each call's size and duration.
 
+## Elicitation
+
+`kroger_login` asks the shopper through multi round-trip requests (SEP-2322, via
+`internal/elicit`): when an account is already linked it first asks to replace it,
+then presents the sign-in link with URL elicitation. Each question comes back as a
+`tools/call` result with `"resultType": "input_required"`, `inputRequests` and a signed
+`requestState`; the client asks the shopper and calls the tool again with
+`inputResponses` and the same `requestState`. Nothing is kept between the calls. The
+state expires after 10 minutes and holds only for the same tool and arguments.
+`KROGER_MCP_ELICIT_KEY` signs it (random per process when unset; see `.env.example`).
+A client that can't be asked gets the URL, and the replace warning, in the result as
+before.
+
+To see the question a running server sends (2026-07-28 protocol, `_meta` per request):
+
+```sh
+H=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream'
+   -H 'Mcp-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/call' -H 'Mcp-Name: kroger_login')
+META='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{"elicitation":{"form":{},"url":{}}}}'
+curl -s "${H[@]}" http://127.0.0.1:8080/ \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kroger_login","arguments":{},'"$META"'}}'
+```
+
+Each call to `kroger_login` that hands out a link mints a single-use, 15-minute state
+for the callback, so a check like this leaves one unused state behind; it expires on
+its own.
+
+### Checking elicitation reaches the client through a gateway
+
+A gateway in front of the server must pass both halves through unchanged:
+
+1. Call `kroger_login` through the gateway with a client that declares elicitation.
+   The result must keep `resultType`, `inputRequests` and `requestState`. A gateway
+   that rebuilds results often drops them, and the client then sees an empty result.
+2. Answer the question. The retried call must reach the server with `inputResponses`
+   and `requestState` intact; with debug logging the server logs the second
+   `tools/call`. If the tool asks again every time, the gateway is dropping or
+   rewriting `requestState`.
+3. A client that doesn't declare elicitation, or speaks an older protocol, must get
+   the URL in the result with no question. If the gateway rewrites the client's
+   capabilities, every client looks like this.
+
+If a step fails, linking still works: the client gets the URL in the result.
+
 ## Runtime State
 
 `$KROGER_MCP_DATA_DIR/state.json` (`/data/state.json` in the container) holds the

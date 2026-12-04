@@ -22,6 +22,7 @@ internal/auth/              MCP-side OAuth resource server: metadata + bearer JW
 internal/health/            /healthz handler + -healthcheck self-probe
 internal/logging/           slog setup with a TRACE level and KROGER_MCP_LOG_LEVEL
 internal/telemetry/         OpenTelemetry traces and metrics for every MCP call, off until an OTLP endpoint is set
+internal/elicit/            asks the user before a tool acts (form or URL elicitation over multi round-trip requests)
 internal/skillsfs/          serves skills/ over MCP (io.modelcontextprotocol/skills): skill:// resources, skills/list, skills/get
 tools/account/              kroger_login, kroger_auth_status
 tools/locations/            search_locations, get_location, set_preferred_location, list_chains, list_departments
@@ -34,6 +35,9 @@ skills/                     embedded skills served by internal/skillsfs (none ye
 server instructions sent to clients at initialize. To add a tool, create or
 extend a package under `tools/` and call it from `server.New()`. That keeps it
 covered by the in-memory end-to-end tests in `internal/server/server_test.go`.
+It also creates the one `elicit.Gate` (keyed by `KROGER_MCP_ELICIT_KEY`) and hands it
+to the tools that ask the user first: today `kroger_login`, which confirms before
+replacing a linked account and presents the sign-in link by URL elicitation.
 
 **`internal/kroger`** owns everything that talks to Kroger:
 
