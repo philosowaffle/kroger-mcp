@@ -133,7 +133,7 @@ func TestListTools(t *testing.T) {
 func TestListSkills(t *testing.T) {
 	cs := newHarness(t).cs
 	ctx := context.Background()
-	want := []string{}
+	want := []string{"kroger-cart-prep"}
 
 	caps := cs.InitializeResult().Capabilities
 	if _, ok := caps.Extensions[skills.ExtensionID]; ok != (len(want) > 0) {
@@ -619,6 +619,26 @@ func TestSearchProducts_QuotaExhaustedMessage(t *testing.T) {
 	for _, want := range []string{"quota", "try again later", "right away"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("error = %q, want mention of %q", msg, want)
+		}
+	}
+}
+
+// TestCartPrepSkill_StatesLimits checks kroger-cart-prep tells Claude the cart
+// is add-only and that the job ends with a filled cart, never an order.
+func TestCartPrepSkill_StatesLimits(t *testing.T) {
+	cs := newHarness(t).cs
+	read, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "skill://kroger-cart-prep/SKILL.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := read.Contents[0].Text
+	for _, want := range []string{
+		"can't read the cart", "check out", "Never say an order was placed",
+		"kroger_auth_status", "kroger_login", "set_preferred_location",
+		"substitution", "add_to_cart", "from another tool",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("kroger-cart-prep skill doesn't mention %q", want)
 		}
 	}
 }
