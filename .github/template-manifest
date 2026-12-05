@@ -29,6 +29,8 @@ owned internal/health/health.go
 owned internal/health/health_test.go
 owned internal/logging/logging.go
 owned internal/logging/logging_test.go
+owned internal/elicit/elicit.go
+owned internal/elicit/elicit_test.go
 owned internal/skillsfs/skillsfs.go
 owned internal/skillsfs/skillsfs_test.go
 owned internal/telemetry/telemetry.go

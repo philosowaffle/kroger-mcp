@@ -23,8 +23,9 @@ change or remove an item, see past orders, or check out. So:
 ## 1. Set up
 
 1. `kroger_auth_status` shows whether an account is linked and which store is the
-   default. If it isn't linked, call `kroger_login`, give the shopper the URL, and wait
-   for them to say they've finished before adding anything.
+   default. If it isn't linked, call `kroger_login`. The client shows the sign-in link
+   when it can; otherwise pass on the `url` it returns. Wait for the shopper to say
+   they've finished before adding anything.
 2. Price, stock and aisle are per store, so settle the store first. Confirm the default
    with the shopper, or find theirs with `search_locations` (zip code, chain) and save it
    with `set_preferred_location`.

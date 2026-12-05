@@ -25,6 +25,13 @@ type harness struct {
 // transport, backed by a fake Kroger API.
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	return newHarnessWith(t, nil)
+}
+
+// newHarnessWith is newHarness with client options, e.g. an elicitation
+// handler.
+func newHarnessWith(t *testing.T, opts *mcp.ClientOptions) *harness {
+	t.Helper()
 	ctx := context.Background()
 	fake := krogertest.New(t)
 	kc, err := kroger.New(kroger.Config{
@@ -45,7 +52,7 @@ func newHarness(t *testing.T) *harness {
 	}
 	t.Cleanup(func() { _ = ss.Close() })
 
-	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil)
+	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, opts)
 	if err := skills.AddMethods(client); err != nil {
 		t.Fatal(err)
 	}
@@ -325,6 +332,139 @@ func TestKrogerLogin_WarnsWhenReplacingLink(t *testing.T) {
 	h.mustCall(t, "kroger_login", nil, &login)
 	if !strings.Contains(login.Warning, "replaces") || !strings.Contains(login.Warning, krogertest.ProfileID) {
 		t.Errorf("warning = %q, want replace notice naming %s", login.Warning, krogertest.ProfileID)
+	}
+}
+
+// elicitor answers a test client's elicitations: answers[mode] is the action
+// for that mode ("" leaves the mode unsupported). It records every question
+// and links an account when the shopper "opens" a sign-in URL.
+type elicitor struct {
+	t       *testing.T
+	h       *harness
+	answers map[string]string
+	asked   []*mcp.ElicitParams
+}
+
+func (e *elicitor) options() *mcp.ClientOptions {
+	caps := &mcp.ElicitationCapabilities{}
+	if e.answers["form"] != "" {
+		caps.Form = &mcp.FormElicitationCapabilities{}
+	}
+	if e.answers["url"] != "" {
+		caps.URL = &mcp.URLElicitationCapabilities{}
+	}
+	return &mcp.ClientOptions{
+		Capabilities: &mcp.ClientCapabilities{Elicitation: caps},
+		ElicitationHandler: func(_ context.Context, req *mcp.ElicitRequest) (*mcp.ElicitResult, error) {
+			p := req.Params
+			e.asked = append(e.asked, p)
+			action := e.answers[p.Mode]
+			if p.Mode == "url" && action == "accept" {
+				u, err := url.Parse(p.URL)
+				if err != nil {
+					return nil, err
+				}
+				if err := e.h.client.CompleteAuthorization(context.Background(), u.Query().Get("state"), "good-code"); err != nil {
+					return nil, err
+				}
+			}
+			if p.Mode == "form" && action == "accept" {
+				return &mcp.ElicitResult{Action: action, Content: map[string]any{"confirm": true}}, nil
+			}
+			return &mcp.ElicitResult{Action: action}, nil
+		},
+	}
+}
+
+func (e *elicitor) modes() []string {
+	var m []string
+	for _, p := range e.asked {
+		m = append(m, p.Mode)
+	}
+	return m
+}
+
+// TestKrogerLogin_Elicitation covers #68: re-linking asks first, the sign-in
+// link goes through URL elicitation, and clients that can't be asked get the
+// URL and warning as before.
+func TestKrogerLogin_Elicitation(t *testing.T) {
+	tests := []struct {
+		name        string
+		linkedFirst bool
+		answers     map[string]string
+		wantStatus  string
+		wantModes   []string
+		wantURL     bool
+		wantWarning bool
+		// wantLinked is whether an account is linked afterwards.
+		wantLinked bool
+	}{
+		{"first link via URL elicitation", false, map[string]string{"form": "accept", "url": "accept"}, "opened", []string{"url"}, false, false, true},
+		{"first link, link declined", false, map[string]string{"form": "accept", "url": "decline"}, "declined", []string{"url"}, false, false, false},
+		{"re-link confirmed, then link opened", true, map[string]string{"form": "accept", "url": "accept"}, "opened", []string{"form", "url"}, false, false, true},
+		{"re-link declined keeps the current link", true, map[string]string{"form": "decline", "url": "accept"}, "declined", []string{"form"}, false, false, true},
+		{"re-link canceled keeps the current link", true, map[string]string{"form": "cancel", "url": "accept"}, "declined", []string{"form"}, false, false, true},
+		{"re-link, link declined", true, map[string]string{"form": "accept", "url": "decline"}, "declined", []string{"form", "url"}, false, false, true},
+		{"form only: confirm, then URL in result", true, map[string]string{"form": "accept"}, "url", []string{"form"}, true, true, true},
+		{"URL only: replace notice in the link", true, map[string]string{"url": "accept"}, "opened", []string{"url"}, false, false, true},
+		{"no elicitation: URL and warning as before", true, nil, "url", nil, true, true, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := &elicitor{t: t, answers: tt.answers}
+			var opts *mcp.ClientOptions
+			if tt.answers != nil {
+				opts = e.options()
+			}
+			h := newHarnessWith(t, opts)
+			e.h = h
+			if tt.linkedFirst {
+				// Link directly, without the tool, so no question is asked.
+				u, err := h.client.AuthorizeURL()
+				if err != nil {
+					t.Fatal(err)
+				}
+				pu, _ := url.Parse(u)
+				if err := h.client.CompleteAuthorization(context.Background(), pu.Query().Get("state"), "good-code"); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			var out struct {
+				Status       string
+				URL          string
+				Instructions string
+				Warning      string
+			}
+			h.mustCall(t, "kroger_login", nil, &out)
+
+			if out.Status != tt.wantStatus {
+				t.Errorf("status = %q, want %q", out.Status, tt.wantStatus)
+			}
+			if got := strings.Join(e.modes(), ","); got != strings.Join(tt.wantModes, ",") {
+				t.Errorf("asked = %v, want %v", e.modes(), tt.wantModes)
+			}
+			if (out.URL != "") != tt.wantURL {
+				t.Errorf("url = %q, want present %v", out.URL, tt.wantURL)
+			}
+			if (out.Warning != "") != tt.wantWarning {
+				t.Errorf("warning = %q, want present %v", out.Warning, tt.wantWarning)
+			}
+			if out.Instructions == "" {
+				t.Error("no instructions")
+			}
+			if h.client.Linked() != tt.wantLinked {
+				t.Errorf("linked = %v, want %v", h.client.Linked(), tt.wantLinked)
+			}
+			for _, p := range e.asked {
+				if tt.linkedFirst && !strings.Contains(p.Message, krogertest.ProfileID) {
+					t.Errorf("%s question %q doesn't name the linked profile %s", p.Mode, p.Message, krogertest.ProfileID)
+				}
+				if p.Mode == "url" && !strings.Contains(p.URL, "/connect/oauth2/authorize?") {
+					t.Errorf("link URL = %q, want the Kroger authorize URL", p.URL)
+				}
+			}
+		})
 	}
 }
 

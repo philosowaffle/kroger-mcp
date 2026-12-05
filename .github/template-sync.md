@@ -26,7 +26,10 @@ are at `https://github.com/{{TEMPLATE_REPO}}/tree/{{SHA}}`.
      embedded by `skills/skills.go` (copy the template's; skills can come later) and
      wire it in `server.New()` as the template does: `skillsfs.Load`, `Advertise` on
      the capabilities (keeping `Logging`), and `Register` after the tools, plus
-     `TestListSkills` and `TestMCPSkills`. Keep the repo's env variable
+     `TestListSkills` and `TestMCPSkills`. When `internal/elicit` is new to the repo,
+     there's nothing to wire until a tool needs a confirmation: then create the gate
+     once in `server.New()` with `elicit.FromEnv(EnvPrefix)` and pass it to that
+     tool group, as the template does for `confirm_echo`. Keep the repo's env variable
      names: `EnvPrefix` must match them.
 3. **retired:** delete the path, and anything that only pointed to it.
 4. Write `{{SHA}}` to `.template-version` (just the SHA and a newline).

@@ -27,7 +27,9 @@ So with auth off the server only listens on loopback by default:
 - The sample `docker-compose.yml` publishes the port on `127.0.0.1` only. It sets
   `KROGER_MCP_ALLOW_UNAUTHENTICATED=true` because the server must listen on all
   interfaces *inside* the container; the loopback-only publish is what keeps it private.
-- `kroger_login` warns when an account is already linked, and the server logs
+- When an account is already linked, `kroger_login` asks the shopper before handing out
+  a new sign-in link, where the client supports elicitation, and warns in its result
+  otherwise. The server logs
   `kroger: linked account replaced` at info with both profile IDs when a link swaps
   accounts.
 
@@ -76,8 +78,10 @@ connector's **Advanced settings**.
 
 ## Linking your Kroger account
 
-Ask Claude something like "link my Kroger account". It calls `kroger_login` and gives you
-a URL. Open it, sign in with your **shopping** account and approve. Kroger redirects to
+Ask Claude something like "link my Kroger account". It calls `kroger_login`, and your
+Claude app offers you the sign-in link (older clients get the URL in the result and Claude
+passes it on). If an account is already linked, you're asked first whether to replace it.
+Open the link, sign in with your **shopping** account and approve. Kroger redirects to
 `/kroger/callback`, and the server stores the tokens in `state.json` (in
 `KROGER_MCP_DATA_DIR`, `/data` in the image) and refreshes them automatically. Links last
 about six months; after that, `add_to_cart` asks you to link again.

@@ -1,4 +1,14 @@
 # Changelog
+## [1.2.0] - 2026-12-05
+
+### CI/CD
+- bump the github-actions group with 3 updates (#66)
+
+
+### Features
+- ask before re-linking and present the Kroger sign-in link via elicitation (#74)
+
+
 ## [1.1.0] - 2026-11-22
 
 ### CI/CD
