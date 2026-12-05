@@ -54,6 +54,11 @@ CLAUDE.md under Project-Specific Notes, and win where they differ.
   procedures, how tools combine and a user's standing preferences go in a skill, which
   Claude loads only when it's relevant. Keep facts a model must get right even without
   the skill (units, destructive effects) in the description too.
+- **Asking before acting:** a tool that deletes data, replaces an account link or
+  overwrites what the user wrote asks first with `internal/elicit` (`Confirm`, or
+  `Link` for a URL to open). Don't gate what Claude does routinely on purpose, where
+  a prompt only adds friction. A client that can't be asked gets `Unsupported`, and
+  the tool keeps its usual behaviour.
 
 ## Testing
 
