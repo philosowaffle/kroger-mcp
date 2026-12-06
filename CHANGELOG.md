@@ -1,4 +1,10 @@
 # Changelog
+## [1.3.0] - 2026-12-06
+
+### Features
+- ship a generic kroger-cart-prep skill (#73)
+
+
 ## [1.2.0] - 2026-12-05
 
 ### CI/CD
