@@ -39,7 +39,7 @@ var (
 
 const instructions = `Tools for grocery shopping at Kroger-family stores (King Soopers, Kroger, Ralphs, Fred Meyer, and others).
 
-Typical flow: find the shopper's store with search_locations and save it with set_preferred_location; look items up with search_products; confirm choices with the shopper; then add_to_cart by UPC. add_to_cart needs a linked Kroger account: if it reports the account isn't linked, call kroger_login and give the shopper the URL it returns (clients that can show links present it themselves).
+To fill a cart from a grocery list, load the kroger-cart-prep skill. Typical flow: find the shopper's store with search_locations and save it with set_preferred_location; look items up with search_products; confirm choices with the shopper; then add_to_cart by UPC. add_to_cart needs a linked Kroger account: if it reports the account isn't linked, call kroger_login and give the shopper the URL it returns (clients that can show links present it themselves).
 
 Product and store tools return a compact "lite" view by default. Pass detail="full" only when you need more (images, nutrition where Kroger has it, shelf position, store hours, departments); full records are much larger. get_product serves products seen in the last 5 minutes from cache, so fetching full details for a search result is cheap.
 
